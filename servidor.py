@@ -211,6 +211,10 @@ class Handler(BaseHTTPRequestHandler):
                 with open(INDEX, "rb") as f:
                     return self._responder(200, f.read(), "text/html; charset=utf-8")
 
+                        if url.path == "/apple-touch-icon.png":
+                with open(os.path.join(DIR, "apple-touch-icon.png"), "rb") as f:
+                    return self._responder(200, f.read(), "image/png")
+            
             if url.path == "/api/buscar":
                 q = params.get("q", [""])[0].strip()
                 if not q:
