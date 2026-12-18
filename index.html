@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi cartelera">
+<meta name="theme-color" content="#e4f7f2">
+<title>Mi cartelera</title>
+<style>
+@import url('https://cdn.jsdelivr.net/npm/@fontsource/outfit@5/index.css');
+@import url('https://cdn.jsdelivr.net/npm/@fontsource/space-mono@5/index.css');
+
+:root{
+  --azulito:#c4e6ff; --cielo:#9fd6ff; --menta:#b8f5e0; --verdecito:#a8f0cf; --pistacho:#d8f8c8;
+  --marino:#1d3a5c; --ink:#1d3a5c; --muted:#5b7a8f;
+  --papel:rgba(255,255,255,.55); --linea:rgba(255,255,255,.85);
+  --sombra:0 16px 36px rgba(47,130,140,.18);
+  --grad:linear-gradient(135deg,#6fc3ff,#4fd9b0);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color:var(--ink);
+  background:linear-gradient(170deg,#dff1ff 0%,#dcf8f1 50%,#e6fbe0 100%);
+  background-attachment:fixed;min-height:100vh;
+  padding:env(safe-area-inset-top) 18px 90px;overflow-x:hidden;
+}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.6;z-index:-1;pointer-events:none}
+.b1{width:340px;height:340px;background:var(--cielo);top:-140px;left:-120px}
+.b2{width:300px;height:300px;background:#b5f2d0;bottom:-110px;right:-100px}
+.b3{width:220px;height:220px;background:#ffe3c2;top:45%;right:-120px;opacity:.45}
+
+/* Cabecera */
+header{display:flex;align-items:flex-end;justify-content:space-between;padding:24px 4px 4px}
+.kicker{font-family:'Space Mono',ui-monospace,monospace;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+h1{font-size:40px;font-weight:800;letter-spacing:-1.2px;line-height:1;margin-top:8px}
+h1 em{font-style:normal;background:linear-gradient(90deg,#2f9fe0,#25c49a 60%,#7be07a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ghost{width:46px;height:46px;border-radius:50%;border:1px solid var(--linea);background:var(--papel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:20px;cursor:pointer;box-shadow:var(--sombra)}
+
+/* Buscador */
+.search{position:relative;margin:22px 0 16px}
+.search input{width:100%;padding:18px 62px 18px 22px;border-radius:24px;border:1px dashed rgba(47,159,224,.5);background:var(--papel);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--sombra);font:inherit;font-size:16px;color:var(--ink);outline:none}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{border-style:solid;border-color:#2f9fe0}
+.search button{position:absolute;right:7px;top:7px;bottom:7px;width:52px;border:0;border-radius:18px;background:var(--grad);color:#fff;font-size:20px;cursor:pointer;box-shadow:0 8px 18px rgba(47,159,224,.3)}
+
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:12px;margin-bottom:22px}
+.result{border-radius:20px;overflow:hidden;background:var(--papel);border:1px solid var(--linea);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--sombra);cursor:pointer;transition:transform .2s}
+.result:active{transform:scale(.96)}
+.result .poster{aspect-ratio:2/3;font-size:30px}
+.result .t{padding:9px 11px 11px;font-size:13px;font-weight:600;line-height:1.2}
+.result .t small{display:block;color:var(--muted);font-weight:400;margin-top:3px}
+.manual{cursor:default;grid-column:1/-1;padding:16px;display:flex;flex-direction:column;gap:10px}
+.manual .t{font-size:15px;font-weight:600}
+.manual select,.manual button{font:inherit;font-size:15px;padding:12px;border-radius:14px;border:1px solid var(--linea);background:#fff;color:var(--ink)}
+.manual button{background:var(--grad);color:#fff;border:0;font-weight:700;cursor:pointer}
+
+/* Pestañas */
+.seg{display:flex;gap:4px;padding:6px;border-radius:22px;background:var(--papel);border:1px solid var(--linea);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);margin-bottom:16px}
+.seg button{flex:1;border:0;background:transparent;padding:11px 2px;border-radius:17px;font:inherit;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer;transition:all .25s;white-space:nowrap}
+.seg button.on{background:#fff;color:var(--marino);box-shadow:0 8px 20px rgba(47,130,140,.2)}
+.seg small{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--menta);color:var(--marino);font-size:10px;font-weight:700;font-family:'Space Mono',monospace}
+
+/* Filtros */
+.filtros{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:none}
+.filtros::-webkit-scrollbar{display:none}
+.pill{flex:0 0 auto;border:0;padding:8px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:var(--marino);box-shadow:0 4px 12px rgba(47,130,140,.12)}
+.pill.on{background:var(--grad);color:#fff}
+
+/* Entradas */
+.lista{display:flex;flex-direction:column;gap:16px}
+.ticket{position:relative;display:grid;grid-template-columns:104px 1fr;border-radius:22px;overflow:hidden;background:linear-gradient(135deg,rgba(196,230,255,.9),rgba(184,245,224,.9) 60%,rgba(216,248,200,.9));border:1px solid var(--linea);box-shadow:var(--sombra)}
+.ticket .poster{aspect-ratio:auto;height:100%;min-height:160px;font-size:34px;background:linear-gradient(160deg,#9fd6ff,#a8f0cf 60%,#d8f8c8)}
+.ticket .cuerpo{padding:12px 14px 12px 16px;border-left:2px dashed rgba(47,159,224,.45);position:relative;display:flex;flex-direction:column}
+.num{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.5px}
+.title{font-weight:700;font-size:17px;line-height:1.15;margin-top:4px;padding-right:62px}
+.year{font-size:13px;color:var(--muted);margin-top:3px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;color:var(--marino)}
+.c0{background:#ffd6e8}.c1{background:#ffe9b8}.c2{background:#d6f0ff}.c3{background:#d4f8d0}.c4{background:#e5d6ff}
+.stars{display:flex;gap:3px;margin-top:8px;font-size:20px;user-select:none}
+.stars span{cursor:pointer;color:#ffb36b;opacity:.3;transition:opacity .15s,transform .15s}
+.stars span.on{opacity:1}
+.stars span:active{transform:scale(1.25)}
+.fa-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+.fa-row input{width:64px;padding:5px 8px;border-radius:10px;border:1px solid var(--linea);background:#fff;font:inherit;font-size:13px;color:var(--ink)}
+.fa-row a{color:#2f9fe0;font-weight:600;text-decoration:none}
+.row{display:flex;gap:6px;margin-top:auto;padding-top:10px}
+.row button{flex:1;border:0;border-radius:14px;padding:9px 0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:var(--marino)}
+.row button.ok{background:var(--grad);color:#fff}
+.row button.del{flex:0 0 40px;background:#ffe3ef}
+.sello{position:absolute;top:12px;right:12px;transform:rotate(-12deg);border:2.5px solid #25b38f;color:#25b38f;border-radius:8px;padding:3px 8px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;opacity:.9;pointer-events:none;background:rgba(255,255,255,.4)}
+
+.vacio{text-align:center;padding:56px 24px;color:var(--muted);font-size:16px;line-height:1.5;border-radius:24px;border:2px dashed rgba(47,159,224,.35)}
+.vacio b{display:block;font-size:46px;margin-bottom:10px}
+
+/* Sorteo */
+.sorteo{text-align:center}
+.sorteo .pregunta{font-size:22px;font-weight:800;margin:6px 0 14px}
+.sorteo .filtros{justify-content:center;flex-wrap:wrap;overflow:visible}
+.maquina{margin:22px auto;min-height:230px;max-width:340px;border-radius:30px;padding:22px;background:var(--papel);border:1px solid var(--linea);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--sombra);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.maquina .girando{font-size:22px;font-weight:800;color:var(--marino)}
+.maquina .msg{color:var(--muted);font-size:15px;line-height:1.5}
+.gordo{border:0;border-radius:24px;padding:18px 34px;font:inherit;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6fc3ff,#4fd9b0,#9be88f);cursor:pointer;box-shadow:0 14px 30px rgba(47,159,224,.3)}
+.gordo:disabled{opacity:.6;cursor:wait}
+.ganadora{width:100%;border-radius:22px;overflow:hidden;background:linear-gradient(135deg,rgba(196,230,255,.95),rgba(184,245,224,.95) 60%,rgba(216,248,200,.95));border:1px solid var(--linea);text-align:left}
+.ganadora .gp{height:180px;background:linear-gradient(160deg,#9fd6ff,#a8f0cf 60%,#d8f8c8);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:44px}
+.ganadora .gc{padding:14px 16px 16px}
+.ganadora .gt{font-size:20px;font-weight:800;line-height:1.15}
+.ganadora .gy{font-size:13px;color:var(--muted);margin-top:3px}
+.ganadora .row{padding:12px 0 0}
+
+/* Juegos */
+.bloque{background:var(--papel);border:1px solid var(--linea);border-radius:26px;padding:18px;box-shadow:var(--sombra);margin-bottom:18px}
+.bloque h2{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.bloque p.desc{font-size:14px;color:var(--muted);margin:6px 0 14px;line-height:1.45}
+.btn{border:0;border-radius:18px;padding:13px 18px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:var(--grad);color:#fff;box-shadow:0 8px 18px rgba(47,159,224,.25)}
+.btn.suave{background:#fff;color:var(--marino);box-shadow:none}
+.btn.peligro{background:#ffe3ef;color:#8a2c55;box-shadow:none}
+.torneo{background:#fff;border-radius:22px;padding:14px;margin-top:12px;box-shadow:0 6px 18px rgba(47,130,140,.1)}
+.torneo h3{font-size:17px}
+.torneo .meta{font-size:13px;color:var(--muted);margin-top:3px}
+.acciones{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.acciones button{flex:1;border:0;border-radius:14px;padding:9px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#eef8ff;color:var(--marino)}
+.acciones button.peligro{background:#ffe3ef;color:#8a2c55;flex:0 0 auto}
+.ronda{margin-top:14px}
+.ronda h4{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:6px 2px 8px;font-family:'Space Mono',monospace}
+.partido{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;background:var(--papel);border:1px solid var(--linea);border-radius:20px;padding:10px;margin-bottom:10px}
+.celda{border:0;border-radius:16px;padding:8px 6px;background:#fff;font:inherit;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);min-height:132px;justify-content:center}
+.celda:disabled{cursor:default}
+.celda .mini{width:70px;height:104px;border-radius:10px;background:linear-gradient(160deg,#9fd6ff,#a8f0cf);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:24px}
+.celda span{font-size:12px;font-weight:600;line-height:1.2}
+.celda.win{background:var(--grad);color:#fff;box-shadow:0 8px 18px rgba(47,159,224,.3)}
+.celda.win span{color:#fff}
+.celda.lose{opacity:.4}
+.celda.vacia{color:var(--muted);font-size:12px;background:rgba(255,255,255,.4);border:1px dashed var(--linea)}
+.vs{font-weight:800;color:var(--muted);font-size:13px}
+.campeona{margin-top:14px;padding:16px;border-radius:22px;background:linear-gradient(135deg,#ffe9b8,#d8f8c8 60%,#b8f5e0);text-align:center;font-weight:700;color:var(--marino);box-shadow:var(--sombra)}
+.campeona b{display:block;font-size:20px;margin-top:4px}
+
+/* Pista del juego */
+.pista{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:16px;background:#fff;margin-top:8px;font-size:14px;line-height:1.35}
+.pista i{font-style:normal;font-family:'Space Mono',monospace;font-size:12px;color:var(--muted);min-width:20px;padding-top:2px}
+.juego-input{display:flex;gap:8px;margin-top:14px}
+.juego-input input{flex:1;padding:14px 16px;border-radius:18px;border:1px solid #cdeee3;background:#fff;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.juego-acc{display:flex;gap:8px;margin-top:10px}
+.juego-acc button{flex:1}
+.resultado{margin-top:14px;padding:16px;border-radius:20px;text-align:center;font-weight:700;background:linear-gradient(135deg,#ffe9b8,#d8f8c8);color:var(--marino)}
+
+/* Ajustes y paneles */
+.sheet{position:fixed;inset:0;background:rgba(29,58,92,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center;padding:14px;z-index:10}
+.sheet.open{display:flex}
+.panel{width:100%;max-width:440px;max-height:88vh;overflow:auto;background:rgba(255,255,255,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-radius:28px;padding:22px;box-shadow:0 20px 50px rgba(29,58,92,.25)}
+.panel h3{font-size:22px;margin-bottom:6px}
+.panel p{font-size:14px;color:var(--muted);margin-bottom:12px;line-height:1.4}
+.panel input[type=text],.panel input[type=password]{width:100%;padding:14px 16px;border-radius:16px;border:1px solid #cdeee3;background:#fff;font:inherit;font-size:15px;color:var(--ink);outline:none;margin-bottom:10px}
+.tamanos{display:flex;gap:8px;margin-bottom:10px}
+.tamanos button{flex:1;border:0;border-radius:14px;padding:11px;font:inherit;font-weight:700;background:#eef8ff;color:var(--marino);cursor:pointer}
+.tamanos button.on{background:var(--grad);color:#fff}
+.tlist{max-height:260px;overflow:auto;border-radius:16px;border:1px solid #e0f3ee;background:#fff;padding:6px}
+.chk{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:12px;font-size:14px;cursor:pointer}
+.chk:hover{background:#f2fbf8}
+.chk input{width:18px;height:18px;accent-color:#4fd9b0}
+.tcount{font-size:13px;color:var(--muted);margin:10px 2px 0;font-weight:600}
+.panel .btns{display:flex;gap:8px;margin-top:16px}
+.panel .btns button{flex:1;padding:14px;border-radius:16px;border:0;font:inherit;font-weight:700;cursor:pointer;background:#e6f6f1;color:var(--marino)}
+.panel .btns button.main{background:var(--grad);color:#fff}
+.panel .btns button:disabled{opacity:.45;cursor:not-allowed}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--marino);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.35s;pointer-events:none;white-space:nowrap;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="blob b3"></div>
+
+<header>
+  <div>
+    <div class="kicker">Cine en casa · Sala 1</div>
+    <h1>Mi <em>cartelera</em></h1>
+  </div>
+  <button class="ghost" id="btnSettings" title="Ajustes">⚙️</button>
+</header>
+
+<div class="search">
+  <input id="q" placeholder="Busca una película para tu cartelera…" autocomplete="off">
+  <button id="btnSearch" aria-label="Buscar">🔍</button>
+</div>
+<div id="results" class="results"></div>
+
+<div class="seg" id="tabs"></div>
+<div id="lista" class="lista"></div>
+
+<!-- Ajustes -->
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h3>Ajustes</h3>
+    <p>Pega aquí tu clave de TMDB para carátulas, géneros y búsqueda automática. Se guarda solo en este dispositivo.</p>
+    <input id="tmdbKey" type="password" placeholder="Clave de TMDB (API v3)">
+    <div class="btns">
+      <button id="closeSettings">Cerrar</button>
+      <button id="saveSettings" class="main">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Nuevo torneo -->
+<div class="sheet" id="tsheet">
+  <div class="panel">
+    <h3>Nueva eliminatoria</h3>
+    <p>Elige cuántas películas entran y cuáles. Después puedes jugar cuando quieras.</p>
+    <input type="text" id="tnom" placeholder="Nombre (ej. Las mejores de 2026)" maxlength="40">
+    <div class="tamanos">
+      <button data-tam="8" class="on">8 películas</button>
+      <button data-tam="16">16 películas</button>
+    </div>
+    <div class="tlist" id="tlist"></div>
+    <div class="tcount" id="tcount"></div>
+    <div class="btns">
+      <button id="tcancel">Cancelar</button>
+      <button id="tcrear" class="main" disabled>Crear torneo</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LISTS = {
+  pendiente: { name: "Cartelera", emoji: "🎟️" },
+  vista:     { name: "Archivo",   emoji: "🎬" }
+};
+const GENEROS = {
+  28:"Acción", 12:"Aventura", 16:"Animación", 35:"Comedia", 80:"Crimen",
+  99:"Documental", 18:"Drama", 10751:"Familiar", 14:"Fantasía", 36:"Historia",
+  27:"Terror", 10402:"Música", 9648:"Misterio", 10749:"Romance",
+  878:"Ciencia ficción", 53:"Suspense", 10752:"Bélica", 37:"Western"
+};
+const KEY = "peliculas.v1";
+const TK  = "peliculas.tmdbKey";
+
+let state = { items: [], torneos: [], juego: null };
+let tab = "pendiente";
+let filtro = { pendiente: "Todos", vista: "Todos" };
+let sortGen = "Cualquiera";
+let lastPick = null;
+let spinning = false;
+let lastFound = [];
+let manualQ = "";
+let torneoAbierto = null;
+let tSel = new Set();
+let tTam = 8;
+
+/* ---------- Datos ---------- */
+function load() {
+  try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+  state.items = Array.isArray(state.items) ? state.items : [];
+  state.torneos = Array.isArray(state.torneos) ? state.torneos : [];
+  if (state.juego === undefined) state.juego = null;
+  state.items.forEach(i => {
+    if (i.rating === undefined) i.rating = 0;
+    if (!Array.isArray(i.generos)) i.generos = [];
+  });
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function tmdbKey() { return localStorage.getItem(TK) || ""; }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function norm(s) {
+  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 1900);
+}
+function generosDe(lista) {
+  const set = new Set();
+  state.items.filter(i => i.list === lista).forEach(i => i.generos.forEach(g => set.add(g)));
+  return [...set].sort();
+}
+function chipsHTML(gs) {
+  return gs.map((g, k) => `<span class="chip c${k % 5}">${esc(g)}</span>`).join("");
+}
+function barajar(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- Pestañas y listas ---------- */
+function renderTabs() {
+  const n = k => state.items.filter(i => i.list === k).length;
+  document.getElementById("tabs").innerHTML = `
+    <button class="${tab === 'pendiente' ? 'on' : ''}" data-tab="pendiente">🎟️ Cartelera<small>${n('pendiente')}</small></button>
+    <button class="${tab === 'vista' ? 'on' : ''}" data-tab="vista">🎬 Archivo<small>${n('vista')}</small></button>
+    <button class="${tab === 'sorteo' ? 'on' : ''}" data-tab="sorteo">🎲 Sorteo</button>
+    <button class="${tab === 'juegos' ? 'on' : ''}" data-tab="juegos">🎮 Juegos</button>`;
+}
+
+function estrellas(i) {
+  return [1, 2, 3, 4, 5].map(n =>
+    `<span data-star="${i.id}:${n}" class="${n <= i.rating ? 'on' : ''}">★</span>`).join("");
+}
+function filtrosHTML(lista) {
+  const gs = generosDe(lista);
+  const cur = filtro[lista];
+  const botones = ["Todos", ...gs].map(g =>
+    `<button class="pill ${g === cur ? 'on' : ''}" data-filtro="${esc(g)}">${esc(g)}</button>`).join("");
+  return gs.length ? `<div class="filtros">${botones}</div>` : "";
+}
+
+function renderLista() {
+  const cont = document.getElementById("lista");
+  if (tab === "sorteo") { renderSorteo(); return; }
+  if (tab === "juegos") { renderJuegos(); return; }
+
+  const todos = state.items.filter(i => i.list === tab);
+  const cur = filtro[tab];
+  const items = cur === "Todos" ? todos : todos.filter(i => i.generos.includes(cur));
+  let html = filtrosHTML(tab);
+  if (!todos.length) {
+    html += tab === "pendiente"
+      ? `<div class="vacio"><b>🎟️</b>La sala está vacía.<br>Busca una película y añádela a tu cartelera.</div>`
+      : `<div class="vacio"><b>🎬</b>Todavía no has visto ninguna.<br>Cuando termines una, márcala aquí.</div>`;
+  } else if (!items.length) {
+    html += `<div class="vacio"><b>🔍</b>No hay películas de ${esc(cur)} en esta sección.</div>`;
+  } else {
+    html += items.map((i, idx) => `
+      <article class="ticket">
+        <div class="poster" style="${i.poster ? `background-image:url('${esc(i.poster)}');background-size:cover;background-position:center` : ''}">${i.poster ? '' : '🎬'}</div>
+        <div class="cuerpo">
+          <div class="num">Nº ${String(idx + 1).padStart(3, "0")}</div>
+          <div class="title">${esc(i.title)}</div>
+          <div class="year">${esc(i.year || '')}</div>
+          <div class="chips">${chipsHTML(i.generos)}</div>
+          ${i.list === 'vista' ? '<span class="sello">VISTA</span>' : ''}
+          <div class="stars">${estrellas(i)}</div>
+          <div class="fa-row">
+            <span>FilmAffinity</span>
+            <input type="number" min="0" max="10" step="0.1" data-fa="${i.id}" value="${i.fa ?? ''}" placeholder="—">
+            <a href="https://www.filmaffinity.com/es/search.php?stype=title&stext=${encodeURIComponent(i.title)}" target="_blank" rel="noopener">Ver ↗</a>
+          </div>
+          <div class="row">
+            ${i.list === 'vista'
+              ? `<button data-act="pendiente" data-id="${i.id}">↩︎ A cartelera</button>`
+              : `<button class="ok" data-act="vista" data-id="${i.id}">✔ Vista</button>`}
+            <button class="del" data-act="borrar" data-id="${i.id}" aria-label="Borrar">🗑</button>
+          </div>
+        </div>
+      </article>`).join("");
+  }
+  cont.innerHTML = html;
+}
+
+/* ---------- Sorteo ---------- */
+function renderSorteo() {
+  const gs = generosDe("pendiente");
+  const botones = ["Cualquiera", ...gs].map(g =>
+    `<button class="pill ${g === sortGen ? 'on' : ''}" data-sg="${esc(g)}">${esc(g)}</button>`).join("");
+  let centro;
+  if (lastPick) {
+    centro = `
+      <div class="ganadora">
+        <div class="gp" style="${lastPick.poster ? `background-image:url('${esc(lastPick.poster)}')` : ''}">${lastPick.poster ? '' : '🎬'}</div>
+        <div class="gc">
+          <div class="gt">${esc(lastPick.title)}</div>
+          <div class="gy">${esc(lastPick.year || '')}</div>
+          <div class="chips">${chipsHTML(lastPick.generos)}</div>
+          <div class="row">
+            <button class="ok" data-act="vista" data-id="${lastPick.id}">✔ Ya la vi</button>
+            <button data-act="otra">🎲 Otra</button>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    centro = `<div class="msg">Elige un género y pulsa el botón para que la sala elija por ti.</div>`;
+  }
+  document.getElementById("lista").innerHTML = `
+    <div class="sorteo">
+      <div class="pregunta">¿Qué te apetece esta noche?</div>
+      <div class="filtros">${botones}</div>
+      <div class="maquina" id="maquina">${centro}</div>
+      <button class="gordo" id="btnSortear" ${spinning ? 'disabled' : ''}>🎲 Sortear</button>
+    </div>`;
+}
+
+function sortear() {
+  if (spinning) return;
+  const cands = state.items.filter(i =>
+    i.list === "pendiente" && (sortGen === "Cualquiera" || i.generos.includes(sortGen)));
+  if (!cands.length) {
+    lastPick = null;
+    const maq = document.getElementById("maquina");
+    if (maq) maq.innerHTML = `<div class="msg">No te quedan películas ${sortGen === "Cualquiera" ? "en la cartelera" : `de ${esc(sortGen)} en la cartelera`}.<br>Añade alguna o elige otro género.</div>`;
+    return;
+  }
+  spinning = true;
+  const boton = document.getElementById("btnSortear");
+  if (boton) boton.disabled = true;
+  const maq = document.getElementById("maquina");
+  let pasos = 0;
+  const iv = setInterval(() => {
+    const r = cands[Math.floor(Math.random() * cands.length)];
+    if (maq) maq.innerHTML = `<div class="girando">${esc(r.title)}</div>`;
+    pasos++;
+    if (pasos >= 16) {
+      clearInterval(iv);
+      lastPick = cands[Math.floor(Math.random() * cands.length)];
+      spinning = false;
+      renderSorteo();
+    }
+  }, 90);
+}
+
+/* ---------- Juegos ---------- */
+function renderJuegos() {
+  const cont = document.getElementById("lista");
+  const vistas = state.items.filter(i => i.list === "vista").length;
+  cont.innerHTML = `
+    <section class="bloque">
+      <h2>🏆 Eliminatoria</h2>
+      <p class="desc">Eliges 8 o 16 películas y las enfrentas de dos en dos. Cada duelo lo decides tú, y la que gana sigue hasta que queda la campeona. Lo guarda solo, así que puedes seguirlo cuando quieras.</p>
+      <button class="btn" id="btnNuevoTorneo">+ Nueva eliminatoria</button>
+      ${state.torneos.length ? state.torneos.map(torneoHTML).join("") : `<p class="desc" style="margin-top:12px">Todavía no hay eliminatorias.</p>`}
+    </section>
+
+    <section class="bloque">
+      <h2>🤔 Piensa una peli</h2>
+      <p class="desc">La app elige una película de tu Archivo sin enseñártela. Tu amigo o tú la adivináis con pistas que se van destapando. Cada fallo destapa una pista más (hasta 5).</p>
+      ${juegoHTML(vistas)}
+    </section>`;
+}
+
+function torneoHTML(t) {
+  const abierto = torneoAbierto === t.id;
+  const final = t.rondas[t.rondas.length - 1][0];
+  const campeona = final.g ? state.items.find(i => i.id === final.g) : null;
+  let html = `
+    <div class="torneo">
+      <h3>${esc(t.nombre)}</h3>
+      <div class="meta">${t.tam} películas · ${campeona ? "🏆 Campeona: " + esc(campeona.title) : "en curso"}</div>
+      <div class="acciones">
+        <button data-torneo-abrir="${t.id}">${abierto ? "Cerrar" : "Jugar"}</button>
+        <button data-torneo-editar="${t.id}">✏️ Nombre</button>
+        <button data-torneo-reiniciar="${t.id}">🔄 Reiniciar</button>
+        <button class="peligro" data-torneo-borrar="${t.id}">🗑</button>
+      </div>`;
+  if (abierto) {
+    html += t.rondas.map((ronda, r) => {
+      const nombre = ronda.length === 8 ? "Octavos" : ronda.length === 4 ? "Cuartos" : ronda.length === 2 ? "Semifinal" : ronda.length === 1 ? "Final" : "Ronda";
+      return `<div class="ronda"><h4>${nombre}</h4>` +
+        ronda.map((m, k) => `
+          <div class="partido">
+            ${celda(m.a, m, t.id, r, k)}
+            <div class="vs">vs</div>
+            ${celda(m.b, m, t.id, r, k)}
+          </div>`).join("") + `</div>`;
+    }).join("");
+    if (campeona) {
+      html += `<div class="campeona">🏆 Campeona<b>${esc(campeona.title)}</b></div>`;
+    }
+  }
+  return html + `</div>`;
+}
+
+function celda(id, m, tid, r, k) {
+  if (!id) return `<div class="celda vacia">Por decidir</div>`;
+  const it = state.items.find(i => i.id === id);
+  const nombre = it ? it.title : "(eliminada)";
+  const poster = it && it.poster ? `background-image:url('${esc(it.poster)}')` : "";
+  const gana = m.g === id;
+  const pierde = m.g && m.g !== id;
+  const bloqueada = !!m.g || !it;
+  return `
+    <button class="celda ${gana ? 'win' : ''} ${pierde ? 'lose' : ''}"
+      data-tg="${tid}" data-r="${r}" data-m="${k}" data-w="${id}" ${bloqueada ? 'disabled' : ''}>
+      <div class="mini" style="${poster}">${poster ? '' : '🎬'}</div>
+      <span>${esc(nombre)}</span>
+    </button>`;
+}
+
+function nuevoTorneo(nombre, tam, ids) {
+  const orden = barajar(ids);
+  const rondas = [];
+  const primera = [];
+  for (let k = 0; k < orden.length; k += 2) primera.push({ a: orden[k], b: orden[k + 1], g: null });
+  rondas.push(primera);
+  let n = primera.length;
+  while (n > 1) {
+    n = n / 2;
+    rondas.push(Array.from({ length: n }, () => ({ a: null, b: null, g: null })));
+  }
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre, tam, participantes: orden, rondas, creado: new Date().toISOString() };
+}
+
+function elegirGanadora(t, r, k, ganadora) {
+  const m = t.rondas[r][k];
+  if (m.g) return;
+  m.g = ganadora;
+  if (r + 1 < t.rondas.length) {
+    const sig = t.rondas[r + 1][Math.floor(k / 2)];
+    if (k % 2 === 0) sig.a = ganadora; else sig.b = ganadora;
+  }
+}
+
+function reiniciarTorneo(t) {
+  t.rondas = nuevoTorneo(t.nombre, t.tam, t.participantes).rondas;
+  t.participantes = barajar(t.participantes);
+}
+
+/* Piensa una peli */
+function juegoHTML(vistas) {
+  const j = state.juego;
+  if (!j) {
+    return vistas
+      ? `<button class="btn" id="btnNuevaPeli">Elegir película secreta</button>`
+      : `<div class="vacio" style="padding:22px">Necesitas películas en el Archivo para jugar.</div>`;
+  }
+  const it = state.items.find(i => i.id === j.peli);
+  if (!it) {
+    state.juego = null; save();
+    return `<button class="btn" id="btnNuevaPeli">Elegir película secreta</button>`;
+  }
+  const todas = pistasDe(it);
+  const visibles = todas.slice(0, j.pistas);
+  const lista = visibles.map((p, k) => `<div class="pista"><i>${k + 1}</i><span>${esc(p)}</span></div>`).join("");
+  if (j.fin) {
+    return `${lista}
+      <div class="resultado">${j.ganado ? "¡Acertaste! 🎉" : "Era…"}<br><span style="font-size:20px">${esc(it.title)}</span></div>
+      <div class="juego-acc"><button class="btn" id="btnNuevaPeli">Otra película</button></div>`;
+  }
+  return `${lista}
+    <div class="juego-input">
+      <input id="jRespuesta" placeholder="¿Cuál es?" autocomplete="off">
+      <button class="btn" id="jAdivinar">Probar</button>
+    </div>
+    <div class="juego-acc">
+      <button class="btn suave" id="jRendirse">Rendirme</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-top:10px">Pistas: ${j.pistas}/5 · Fallos: ${j.fallos}</div>`;
+}
+
+function pistasDe(it) {
+  const palabras = it.title.trim().split(/\s+/);
+  return [
+    "Género: " + (it.generos.length ? it.generos.join(", ") : "sin género"),
+    "Década: " + (it.year ? Math.floor(+it.year / 10) * 10 + "s" : "sin año"),
+    "Título: " + palabras.length + " palabra(s), letras por palabra: " + palabras.map(p => p.length).join(" - "),
+    "Empieza por: " + it.title.trim()[0].toUpperCase(),
+    "Nota FilmAffinity: " + (it.fa ? it.fa : "no la has puesto")
+  ];
+}
+
+function empezarJuego() {
+  const vistas = state.items.filter(i => i.list === "vista");
+  if (!vistas.length) { toast("Necesitas películas en el Archivo"); return; }
+  const elegida = vistas[Math.floor(Math.random() * vistas.length)];
+  state.juego = { peli: elegida.id, pistas: 1, fallos: 0, fin: false, ganado: false };
+  save(); renderLista();
+}
+
+/* ---------- Render global ---------- */
+function render() { renderTabs(); renderLista(); }
+
+function addItem(data, list = "pendiente") {
+  const dup = state.items.some(i =>
+    i.title.toLowerCase() === data.title.toLowerCase() && (i.year || "") === (data.year || ""));
+  if (dup) { toast("Ya está en tu cartelera"); return; }
+  state.items.unshift({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    list, rating: 0, generos: [], fa: null, ...data
+  });
+  save();
+  tab = list;
+  render();
+  toast(list === "vista" ? "Añadida al Archivo 🎬" : "Añadida a la Cartelera 🎟️");
+}
+
+async function searchTMDB(q) {
+  const key = tmdbKey();
+  if (!key) return null;
+  const url = `https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(key)}&language=es-ES&query=${encodeURIComponent(q)}`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("TMDB " + r.status);
+  const j = await r.json();
+  return j.results.slice(0, 8).map(m => ({
+    title: m.title,
+    year: (m.release_date || "").slice(0, 4),
+    poster: m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : "",
+    generos: (m.genre_ids || []).map(id => GENEROS[id]).filter(Boolean)
+  }));
+}
+
+async function doSearch() {
+  const q = document.getElementById("q").value.trim();
+  const res = document.getElementById("results");
+  if (!q) return;
+  res.innerHTML = "";
+  try {
+    const found = await searchTMDB(q);
+    if (found === null) {
+      manualQ = q;
+      const opts = [...Object.values(GENEROS), "Otro"].map(g => `<option>${esc(g)}</option>`).join("");
+      res.innerHTML = `
+        <div class="result manual">
+          <div class="t">Añadir "${esc(q)}" a mano</div>
+          <select id="manGen">${opts}</select>
+          <button id="manAdd">Añadir a la cartelera</button>
+        </div>`;
+      return;
+    }
+    if (!found.length) {
+      res.innerHTML = `<div class="vacio" style="grid-column:1/-1;padding:22px">Sin resultados para "${esc(q)}"</div>`;
+      return;
+    }
+    lastFound = found;
+    res.innerHTML = found.map((m, idx) => `
+      <div class="result" data-idx="${idx}">
+        <div class="poster" style="${m.poster ? `background-image:url('${esc(m.poster)}');background-size:cover;background-position:center` : ''}">${m.poster ? '' : '🎬'}</div>
+        <div class="t">${esc(m.title)}<small>${esc(m.year)}${m.generos.length ? ' · ' + esc(m.generos[0]) : ''}</small></div>
+      </div>`).join("");
+  } catch (e) {
+    toast("No pude buscar: " + e.message);
+  }
+}
+
+/* ---------- Ventana de nuevo torneo ---------- */
+function abrirTSheet() {
+  tSel = new Set();
+  tTam = 8;
+  document.getElementById("tnom").value = "";
+  document.querySelectorAll("[data-tam]").forEach(b => b.classList.toggle("on", +b.dataset.tam === tTam));
+  pintarTLista();
+  document.getElementById("tsheet").classList.add("open");
+}
+function pintarTLista() {
+  const todas = [...state.items].sort((a, b) => a.title.localeCompare(b.title, "es"));
+  document.getElementById("tlist").innerHTML = todas.length
+    ? todas.map(i => `
+        <label class="chk">
+          <input type="checkbox" value="${i.id}" ${tSel.has(i.id) ? 'checked' : ''}>
+          <span>${esc(i.title)}${i.year ? ' (' + esc(i.year) + ')' : ''}</span>
+        </label>`).join("")
+    : `<div class="msg" style="padding:12px;color:var(--muted)">Primero añade películas a tu cartelera o al Archivo.</div>`;
+  const n = tSel.size;
+  document.getElementById("tcount").textContent = `${n} de ${tTam} elegidas`;
+  document.getElementById("tcrear").disabled = n !== tTam;
+}
+
+/* ---------- Eventos ---------- */
+document.getElementById("btnSearch").onclick = doSearch;
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+document.getElementById("tlist").addEventListener("change", e => {
+  if (e.target.matches("input[type=checkbox]")) {
+    const id = e.target.value;
+    if (e.target.checked) {
+      if (tSel.size >= tTam) { e.target.checked = false; toast(`Ya tienes ${tTam} películas`); return; }
+      tSel.add(id);
+    } else tSel.delete(id);
+    document.getElementById("tcount").textContent = `${tSel.size} de ${tTam} elegidas`;
+    document.getElementById("tcrear").disabled = tSel.size !== tTam;
+  }
+});
+document.querySelectorAll("[data-tam]").forEach(b => b.addEventListener("click", () => {
+  tTam = +b.dataset.tam;
+  document.querySelectorAll("[data-tam]").forEach(x => x.classList.toggle("on", x === b));
+  if (tSel.size > tTam) tSel = new Set([...tSel].slice(0, tTam));
+  pintarTLista();
+}));
+document.getElementById("tcancel").onclick = () => document.getElementById("tsheet").classList.remove("open");
+document.getElementById("tcrear").onclick = () => {
+  const nombre = document.getElementById("tnom").value.trim() || `Eliminatoria de ${tTam}`;
+  const t = nuevoTorneo(nombre, tTam, [...tSel]);
+  state.torneos.unshift(t);
+  torneoAbierto = t.id;
+  save();
+  document.getElementById("tsheet").classList.remove("open");
+  tab = "juegos";
+  render();
+  toast("Eliminatoria creada 🏆");
+};
+
+// Escuchador único para toda la app
+document.addEventListener("click", e => {
+  const t = e.target;
+  let el;
+
+  if ((el = t.closest("[data-tab]"))) { tab = el.dataset.tab; render(); return; }
+  if ((el = t.closest("[data-filtro]"))) { filtro[tab] = el.dataset.filtro; render(); return; }
+  if ((el = t.closest("[data-sg]"))) { sortGen = el.dataset.sg; lastPick = null; renderSorteo(); return; }
+  if (t.closest("#btnSortear")) { sortear(); return; }
+
+  if ((el = t.closest("[data-star]"))) {
+    const [id, n] = el.dataset.star.split(":");
+    const item = state.items.find(i => i.id === id);
+    if (item) item.rating = item.rating === +n ? 0 : +n;
+    save(); renderLista();
+    return;
+  }
+
+  if ((el = t.closest("[data-act]"))) {
+    const act = el.dataset.act;
+    if (act === "otra") { sortear(); return; }
+    const item = state.items.find(i => i.id === el.dataset.id);
+    if (!item) return;
+    if (act === "borrar") {
+      if (!confirm(`¿Quitar "${item.title}" de tu cartelera?`)) return;
+      state.items = state.items.filter(i => i.id !== item.id);
+      toast("Entrada eliminada");
+    } else {
+      item.list = act;
+      if (lastPick && lastPick.id === item.id) lastPick = null;
+      toast(act === "vista" ? "¡Pasa al Archivo! 🎬" : "Vuelve a la Cartelera 🎟️");
+    }
+    save(); render();
+    return;
+  }
+
+  if ((el = t.closest("#manAdd"))) {
+    const gen = document.getElementById("manGen").value;
+    addItem({ title: manualQ, year: "", poster: "", generos: gen === "Otro" ? [] : [gen] });
+    document.getElementById("results").innerHTML = "";
+    document.getElementById("q").value = "";
+    return;
+  }
+
+  if ((el = t.closest("#results .result[data-idx]"))) {
+    const m = lastFound[el.dataset.idx];
+    addItem({ title: m.title, year: m.year, poster: m.poster, generos: m.generos });
+    document.getElementById("results").innerHTML = "";
+    document.getElementById("q").value = "";
+    return;
+  }
+
+  // Juegos
+  if (t.closest("#btnNuevoTorneo")) { abrirTSheet(); return; }
+  if ((el = t.closest("[data-torneo-abrir]"))) {
+    torneoAbierto = torneoAbierto === el.dataset.torneoAbrir ? null : el.dataset.torneoAbrir;
+    renderLista(); return;
+  }
+  if ((el = t.closest("[data-torneo-editar]"))) {
+    const tor = state.torneos.find(x => x.id === el.dataset.torneoEditar);
+    const nuevo = prompt("Nuevo nombre:", tor.nombre);
+    if (nuevo && nuevo.trim()) { tor.nombre = nuevo.trim().slice(0, 40); save(); renderLista(); }
+    return;
+  }
+  if ((el = t.closest("[data-torneo-reiniciar]"))) {
+    const tor = state.torneos.find(x => x.id === el.dataset.torneoReiniciar);
+    if (!confirm("¿Empezar la eliminatoria de cero? Se pierden los resultados.")) return;
+    reiniciarTorneo(tor); save(); renderLista(); toast("Reiniciada 🔄");
+    return;
+  }
+  if ((el = t.closest("[data-torneo-borrar]"))) {
+    if (!confirm("¿Borrar esta eliminatoria?")) return;
+    state.torneos = state.torneos.filter(x => x.id !== el.dataset.torneoBorrar);
+    if (torneoAbierto === el.dataset.torneoBorrar) torneoAbierto = null;
+    save(); renderLista(); toast("Eliminatoria borrada");
+    return;
+  }
+  if ((el = t.closest("[data-tg]"))) {
+    if (el.disabled) return;
+    const tor = state.torneos.find(x => x.id === el.dataset.tg);
+    if (!tor) return;
+    elegirGanadora(tor, +el.dataset.r, +el.dataset.m, el.dataset.w);
+    save(); renderLista();
+    return;
+  }
+  if (t.closest("#btnNuevaPeli")) { empezarJuego(); return; }
+  if (t.closest("#jAdivinar")) {
+    const j = state.juego;
+    const it = state.items.find(i => i.id === j.peli);
+    const resp = document.getElementById("jRespuesta").value;
+    if (!resp.trim()) return;
+    if (norm(resp) === norm(it.title)) {
+      j.fin = true; j.ganado = true;
+      toast("¡Acertaste! 🎉");
+    } else {
+      j.fallos++;
+      j.pistas = Math.min(j.pistas + 1, 5);
+      toast("No es esa 😅");
+    }
+    save(); renderLista(); return;
+  }
+  if (t.closest("#jRendirse")) {
+    state.juego.fin = true; state.juego.ganado = false;
+    save(); renderLista(); return;
+  }
+});
+
+// Guardar la nota de FilmAffinity al cambiarla
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-fa]")) {
+    const item = state.items.find(i => i.id === e.target.dataset.fa);
+    if (!item) return;
+    const v = parseFloat(e.target.value);
+    item.fa = isNaN(v) ? null : Math.min(10, Math.max(0, v));
+    save();
+  }
+});
+
+document.getElementById("btnSettings").onclick = () => {
+  document.getElementById("tmdbKey").value = tmdbKey();
+  document.getElementById("sheet").classList.add("open");
+};
+document.getElementById("closeSettings").onclick = () => document.getElementById("sheet").classList.remove("open");
+document.getElementById("saveSettings").onclick = () => {
+  localStorage.setItem(TK, document.getElementById("tmdbKey").value.trim());
+  document.getElementById("sheet").classList.remove("open");
+  toast("Ajustes guardados");
+};
+
+load();
+render();
+</script>
+</body>
+</html>
