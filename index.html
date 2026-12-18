@@ -266,7 +266,15 @@ function load() {
     if (!Array.isArray(i.generos)) i.generos = [];
   });
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  // Guarda también en el servidor (si está encendido)
+  fetch("/api/estado", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state)
+  }).catch(() => {});
+}
 function tmdbKey() { return localStorage.getItem(TK) || ""; }
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -587,7 +595,17 @@ function addItem(data, list = "pendiente") {
   toast(list === "vista" ? "Añadida al Archivo 🎬" : "Añadida a la Cartelera 🎟️");
 }
 
+// Busca primero en tu base de datos (servidor). Si no hay nada, prueba TMDB con tu clave.
+async function buscarLocal(q) {
+  try {
+    const r = await fetch("/api/buscar?q=" + encodeURIComponent(q));
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  return null;
+}
 async function searchTMDB(q) {
+  const local = await buscarLocal(q);
+  if (local && local.length) return local;
   const key = tmdbKey();
   if (!key) return null;
   const url = `https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(key)}&language=es-ES&query=${encodeURIComponent(q)}`;
@@ -821,8 +839,24 @@ document.getElementById("saveSettings").onclick = () => {
   toast("Ajustes guardados");
 };
 
-load();
-render();
+// Al abrir: lee tus listas del servidor; si no hay servidor, usa las del dispositivo
+async function arranque() {
+  load();
+  try {
+    const r = await fetch("/api/estado", { cache: "no-store" });
+    if (r.ok) {
+      const remoto = await r.json();
+      if (remoto.items && remoto.items.length) {
+        localStorage.setItem(KEY, JSON.stringify(remoto));
+        load();
+      } else if (state.items.length) {
+        save(); // primera vez: sube al servidor lo que tenías en este dispositivo
+      }
+    }
+  } catch (e) { /* sin servidor: se usa lo guardado en este dispositivo */ }
+  render();
+}
+arranque();
 </script>
 </body>
 </html>
