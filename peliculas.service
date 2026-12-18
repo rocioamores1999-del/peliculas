@@ -1,0 +1,13 @@
+[Unit]
+Description=Servidor de la app de películas
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/peliculas
+ExecStart=/usr/bin/python3 /opt/peliculas/servidor.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
