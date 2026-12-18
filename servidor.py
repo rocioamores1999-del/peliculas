@@ -1,25 +1,31 @@
 #!/usr/bin/env python3
 """
-Servidor sencillo para la app de películas (Fase 4).
+Servidor de la app de películas.
 
 - Sirve index.html en http://IP_DEL_CONTENEDOR:8080
-- /api/buscar?q=texto  busca en la base de datos peliculas.db
-- /api/estado          GET lee tus listas, POST las guarda en estado.json
+- /api/buscar?q=texto   busca en tus películas completas y en el catálogo de títulos
+- /api/completar?id=N   si la película no tiene ficha, la pide a TMDB y la guarda
+- /api/estado           GET lee tus listas, POST las guarda en estado.json
 
-Solo usa la biblioteca estándar de Python: no hay que instalar nada.
+La clave de TMDB se lee del archivo clave.txt (o de la variable TMDB_KEY).
+Solo usa la biblioteca estándar de Python.
 """
 import json
 import os
 import sqlite3
+import urllib.error
 import urllib.parse
+import urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(DIR, "peliculas.db")
 ESTADO = os.path.join(DIR, "estado.json")
 INDEX = os.path.join(DIR, "index.html")
+CLAVE = os.path.join(DIR, "clave.txt")
 PORT = 8080
-MAX_BYTES = 5_000_000  # tope de tamaño para lo que se guarda
+MAX_BYTES = 5_000_000
+POSTER = "https://image.tmdb.org/t/p/w342"
 
 GENEROS = {
     28: "Acción", 12: "Aventura", 16: "Animación", 35: "Comedia", 80: "Crimen",
@@ -31,17 +37,108 @@ GENEROS = {
 ESTADO_VACIO = {"items": [], "torneos": [], "juego": None}
 
 
+def leer_clave():
+    if os.path.exists(CLAVE):
+        with open(CLAVE, encoding="utf-8") as f:
+            return f.read().strip()
+    return os.environ.get("TMDB_KEY", "").strip()
+
+
+def nombres_generos(ids_texto):
+    ids = (ids_texto or "").split(",")
+    return [GENEROS[int(x)] for x in ids if x.strip().isdigit() and int(x) in GENEROS]
+
+
 def pelicula_desde_fila(f):
-    ids = (f["generos"] or "").split(",")
-    generos = [GENEROS[int(x)] for x in ids if x.strip().isdigit() and int(x) in GENEROS]
-    poster = "https://image.tmdb.org/t/p/w342" + f["poster"] if f["poster"] else ""
     return {
         "title": f["titulo"],
         "year": str(f["anio"]) if f["anio"] else "",
-        "poster": poster,
-        "generos": generos,
+        "poster": POSTER + f["poster"] if f["poster"] else "",
+        "generos": nombres_generos(f["generos"]),
         "tmdbId": f["id"],
+        "completa": True,
     }
+
+
+def buscar(q):
+    con = sqlite3.connect(DB)
+    con.row_factory = sqlite3.Row
+    try:
+        filas = con.execute(
+            "SELECT id, titulo, anio, poster, generos FROM peliculas "
+            "WHERE titulo LIKE ? ORDER BY popularidad DESC LIMIT 20",
+            (f"%{q}%",),
+        ).fetchall()
+        resultado = [pelicula_desde_fila(f) for f in filas]
+        falta = 20 - len(resultado)
+        if falta > 0:
+            try:
+                solo_titulo = con.execute(
+                    "SELECT id, titulo FROM catalogo WHERE titulo LIKE ? "
+                    "AND id NOT IN (SELECT id FROM peliculas) "
+                    "ORDER BY popularidad DESC LIMIT ?",
+                    (f"%{q}%", falta),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                solo_titulo = []  # todavía no has bajado el catálogo
+            resultado += [
+                {"title": f["titulo"], "year": "", "poster": "", "generos": [],
+                 "tmdbId": f["id"], "completa": False}
+                for f in solo_titulo
+            ]
+    finally:
+        con.close()
+    return resultado
+
+
+def completar(pid):
+    """Devuelve (datos, código HTTP). Pide la ficha a TMDB si no la tenemos."""
+    con = sqlite3.connect(DB)
+    con.row_factory = sqlite3.Row
+    try:
+        f = con.execute(
+            "SELECT id, titulo, anio, poster, generos FROM peliculas WHERE id = ?", (pid,)
+        ).fetchone()
+        if f:
+            return pelicula_desde_fila(f), 200
+
+        clave = leer_clave()
+        if not clave:
+            return {"error": "Falta la clave de TMDB (archivo clave.txt)"}, 400
+
+        url = f"https://api.themoviedb.org/3/movie/{pid}?" + urllib.parse.urlencode(
+            {"api_key": clave, "language": "es-ES"})
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                d = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            return {"error": f"TMDB respondió con error {e.code}"}, 502
+        except (urllib.error.URLError, TimeoutError):
+            return {"error": "No llego a TMDB desde el servidor"}, 502
+
+        fecha = d.get("release_date") or ""
+        anio = int(fecha[:4]) if fecha[:4].isdigit() else None
+        titulo = d.get("title") or d.get("original_title") or "(sin título)"
+        ids = ",".join(str(g["id"]) for g in d.get("genres", []))
+        con.execute(
+            "INSERT OR REPLACE INTO peliculas "
+            "(id, titulo, titulo_original, anio, sinopsis, poster, nota, popularidad, generos) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (pid, titulo, d.get("original_title"), anio, d.get("overview"),
+             d.get("poster_path"), d.get("vote_average"), d.get("popularity"), ids),
+        )
+        con.commit()
+        item = {
+            "title": titulo,
+            "year": str(anio) if anio else "",
+            "poster": POSTER + d["poster_path"] if d.get("poster_path") else "",
+            "generos": [g["name"] for g in d.get("genres", [])],
+            "tmdbId": pid,
+            "completa": True,
+        }
+        return item, 200
+    finally:
+        con.close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -57,35 +154,37 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
+        params = urllib.parse.parse_qs(url.query)
 
-        if url.path in ("/", "/index.html"):
-            with open(INDEX, "rb") as f:
-                return self._responder(200, f.read(), "text/html; charset=utf-8")
+        try:
+            if url.path in ("/", "/index.html"):
+                with open(INDEX, "rb") as f:
+                    return self._responder(200, f.read(), "text/html; charset=utf-8")
 
-        if url.path == "/api/buscar":
-            q = urllib.parse.parse_qs(url.query).get("q", [""])[0].strip()
-            if not q:
-                return self._responder(200, [])
-            try:
-                con = sqlite3.connect(DB)
-                con.row_factory = sqlite3.Row
-                filas = con.execute(
-                    "SELECT id, titulo, anio, poster, generos FROM peliculas "
-                    "WHERE titulo LIKE ? ORDER BY popularidad DESC LIMIT 20",
-                    (f"%{q}%",),
-                ).fetchall()
-                con.close()
-            except sqlite3.Error:
-                return self._responder(500, {"error": "No encuentro peliculas.db. Ejecuta antes importar_tmdb.py"})
-            return self._responder(200, [pelicula_desde_fila(f) for f in filas])
+            if url.path == "/api/buscar":
+                q = params.get("q", [""])[0].strip()
+                if not q:
+                    return self._responder(200, [])
+                return self._responder(200, buscar(q))
 
-        if url.path == "/api/estado":
-            if os.path.exists(ESTADO):
-                with open(ESTADO, "r", encoding="utf-8") as f:
-                    return self._responder(200, json.load(f))
-            return self._responder(200, ESTADO_VACIO)
+            if url.path == "/api/completar":
+                try:
+                    pid = int(params.get("id", [""])[0])
+                except ValueError:
+                    return self._responder(400, {"error": "Falta el id"})
+                datos, codigo = completar(pid)
+                return self._responder(codigo, datos)
 
-        self._responder(404, {"error": "No existe"})
+            if url.path == "/api/estado":
+                if os.path.exists(ESTADO):
+                    with open(ESTADO, "r", encoding="utf-8") as f:
+                        return self._responder(200, json.load(f))
+                return self._responder(200, ESTADO_VACIO)
+
+            self._responder(404, {"error": "No existe"})
+
+        except sqlite3.Error:
+            self._responder(500, {"error": "No encuentro peliculas.db. Ejecuta antes importar_tmdb.py"})
 
     def do_POST(self):
         if self.path != "/api/estado":
@@ -102,11 +201,11 @@ class Handler(BaseHTTPRequestHandler):
         tmp = ESTADO + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(datos, f, ensure_ascii=False)
-        os.replace(tmp, ESTADO)  # guarda de forma segura: primero un temporal, luego el definitivo
+        os.replace(tmp, ESTADO)
         self._responder(200, {"ok": True})
 
     def log_message(self, formato, *args):
-        pass  # no llenar la consola de avisos
+        pass
 
 
 if __name__ == "__main__":

@@ -595,6 +595,26 @@ function addItem(data, list = "pendiente") {
   toast(list === "vista" ? "Añadida al Archivo 🎬" : "Añadida a la Cartelera 🎟️");
 }
 
+// Si la película solo tiene título, el servidor pide su ficha (carátula, año, género) y la añade
+async function completarYAñadir(m) {
+  let datos = m;
+  if (m.tmdbId && m.completa === false) {
+    toast("Cargando la ficha…");
+    try {
+      const r = await fetch("/api/completar?id=" + m.tmdbId);
+      const j = await r.json();
+      if (!r.ok) { toast(j.error || "No pude cargar la ficha"); return; }
+      datos = j;
+    } catch (e) {
+      toast("Sin conexión con el servidor");
+      return;
+    }
+  }
+  addItem({ title: datos.title, year: datos.year, poster: datos.poster, generos: datos.generos });
+  document.getElementById("results").innerHTML = "";
+  document.getElementById("q").value = "";
+}
+
 // Busca primero en tu base de datos (servidor). Si no hay nada, prueba TMDB con tu clave.
 async function buscarLocal(q) {
   try {
@@ -764,10 +784,7 @@ document.addEventListener("click", e => {
   }
 
   if ((el = t.closest("#results .result[data-idx]"))) {
-    const m = lastFound[el.dataset.idx];
-    addItem({ title: m.title, year: m.year, poster: m.poster, generos: m.generos });
-    document.getElementById("results").innerHTML = "";
-    document.getElementById("q").value = "";
+    completarYAñadir(lastFound[el.dataset.idx]);
     return;
   }
 
