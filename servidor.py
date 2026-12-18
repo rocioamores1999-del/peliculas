@@ -88,6 +88,18 @@ def buscar(q):
             ]
     finally:
         con.close()
+    # Pide la ficha (carátula, año, género) de las primeras, para que se vean al buscar.
+    # Al estar guardadas, la próxima vez salen directamente.
+    for k, item in enumerate(resultado):
+        if k >= 12:
+            break
+        if item["completa"]:
+            continue
+        datos, codigo = completar(item["tmdbId"])
+        if codigo == 200:
+            resultado[k] = datos
+        elif codigo == 400:
+            break  # no hay clave de TMDB: no seguimos intentándolo
     return resultado
 
 
