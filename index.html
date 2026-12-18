@@ -565,7 +565,7 @@ function pistasDe(it) {
     "Género: " + (it.generos.length ? it.generos.join(", ") : "sin género"),
     "Década: " + (it.year ? Math.floor(+it.year / 10) * 10 + "s" : "sin año"),
     "Título: " + palabras.length + " palabra(s), letras por palabra: " + palabras.map(p => p.length).join(" - "),
-    "Empieza por: " + it.title.trim()[0].toUpperCase(),
+    "Empieza por: " + (it.title.trim()[0] || "?").toUpperCase(),
     "Nota FilmAffinity: " + (it.fa ? it.fa : "no la has puesto")
   ];
 }
@@ -607,7 +607,7 @@ async function searchTMDB(q) {
   const local = await buscarLocal(q);
   if (local && local.length) return local;
   const key = tmdbKey();
-  if (!key) return null;
+  if (!key) return local; // [] si el servidor no tiene la película, null si no hay servidor
   const url = `https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(key)}&language=es-ES&query=${encodeURIComponent(q)}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error("TMDB " + r.status);
@@ -639,7 +639,16 @@ async function doSearch() {
       return;
     }
     if (!found.length) {
-      res.innerHTML = `<div class="vacio" style="grid-column:1/-1;padding:22px">Sin resultados para "${esc(q)}"</div>`;
+      // Está el servidor, pero esa película no está en la base de datos: se puede añadir a mano
+      manualQ = q;
+      const opts = [...Object.values(GENEROS), "Otro"].map(g => `<option>${esc(g)}</option>`).join("");
+      res.innerHTML = `
+        <div class="vacio" style="grid-column:1/-1;padding:16px">No está en tu base de datos.</div>
+        <div class="result manual">
+          <div class="t">Añadir "${esc(q)}" a mano</div>
+          <select id="manGen">${opts}</select>
+          <button id="manAdd">Añadir a la cartelera</button>
+        </div>`;
       return;
     }
     lastFound = found;
@@ -799,6 +808,7 @@ document.addEventListener("click", e => {
   if (t.closest("#jAdivinar")) {
     const j = state.juego;
     const it = state.items.find(i => i.id === j.peli);
+    if (!it) { state.juego = null; save(); renderLista(); return; }
     const resp = document.getElementById("jRespuesta").value;
     if (!resp.trim()) return;
     if (norm(resp) === norm(it.title)) {
