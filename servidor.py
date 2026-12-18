@@ -107,7 +107,7 @@ def buscar(q, tipo):
     # Pide la ficha (carátula, año, género) de las primeras, para que se vean al buscar.
     # Al quedar guardadas, la próxima vez salen directamente.
     for k, item in enumerate(resultado):
-        if k >= 12:
+        if k >= 8:
             break
         if item["completa"]:
             continue

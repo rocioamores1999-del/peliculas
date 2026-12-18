@@ -653,7 +653,7 @@ async function doSearch() {
   const q = document.getElementById("q").value.trim();
   const res = document.getElementById("results");
   if (!q) return;
-  res.innerHTML = "";
+  res.innerHTML = `<div class="vacio" style="grid-column:1/-1;padding:18px">Buscando…</div>`;
   try {
     const found = await searchTMDB(q);
     if (found === null) {
