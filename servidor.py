@@ -74,7 +74,7 @@ def fila_a_item(f, tipo):
 
 def buscar(q, tipo):
     tabla = tabla_de(tipo)
-    tipo_catalogo = "tv" if tipo == "serie" else "movie"
+    tipo_catalogo = tipo  # en el catálogo se guardan como 'pelicula' o 'serie'
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     try:
