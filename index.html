@@ -190,6 +190,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#2f9fe0,#25c49a 60%,#7b
   <input id="q" placeholder="Busca una película para tu cartelera…" autocomplete="off">
   <button id="btnSearch" aria-label="Buscar">🔍</button>
 </div>
+<div class="seg" id="tipoSeg" style="margin-bottom:12px">
+  <button class="on" data-tipo="pelicula">🎬 Películas</button>
+  <button data-tipo="serie">📺 Series</button>
+</div>
 <div id="results" class="results"></div>
 
 <div class="seg" id="tabs"></div>
@@ -251,6 +255,7 @@ let lastPick = null;
 let spinning = false;
 let lastFound = [];
 let manualQ = "";
+let buscarTipo = "pelicula";
 let torneoAbierto = null;
 let tSel = new Set();
 let tTam = 8;
@@ -323,9 +328,9 @@ function estrellas(i) {
 function filtrosHTML(lista) {
   const gs = generosDe(lista);
   const cur = filtro[lista];
-  const botones = ["Todos", ...gs].map(g =>
+  const botones = ["Todos", "Películas", "Series", ...gs].map(g =>
     `<button class="pill ${g === cur ? 'on' : ''}" data-filtro="${esc(g)}">${esc(g)}</button>`).join("");
-  return gs.length ? `<div class="filtros">${botones}</div>` : "";
+  return `<div class="filtros">${botones}</div>`;
 }
 
 function renderLista() {
@@ -335,7 +340,10 @@ function renderLista() {
 
   const todos = state.items.filter(i => i.list === tab);
   const cur = filtro[tab];
-  const items = cur === "Todos" ? todos : todos.filter(i => i.generos.includes(cur));
+  const items = cur === "Todos" ? todos
+    : cur === "Series" ? todos.filter(i => i.tipo === "serie")
+    : cur === "Películas" ? todos.filter(i => i.tipo !== "serie")
+    : todos.filter(i => i.generos.includes(cur));
   let html = filtrosHTML(tab);
   if (!todos.length) {
     html += tab === "pendiente"
@@ -351,7 +359,7 @@ function renderLista() {
           <div class="num">Nº ${String(idx + 1).padStart(3, "0")}</div>
           <div class="title">${esc(i.title)}</div>
           <div class="year">${esc(i.year || '')}</div>
-          <div class="chips">${chipsHTML(i.generos)}</div>
+          <div class="chips">${i.tipo === 'serie' ? '<span class="chip c4">📺 Serie</span>' : ''}${chipsHTML(i.generos)}</div>
           ${i.list === 'vista' ? '<span class="sello">VISTA</span>' : ''}
           <div class="stars">${estrellas(i)}</div>
           <div class="fa-row">
@@ -601,7 +609,7 @@ async function completarYAñadir(m) {
   if (m.tmdbId && m.completa === false) {
     toast("Cargando la ficha…");
     try {
-      const r = await fetch("/api/completar?id=" + m.tmdbId);
+      const r = await fetch("/api/completar?id=" + m.tmdbId + "&tipo=" + (m.tipo || "pelicula"));
       const j = await r.json();
       if (!r.ok) { toast(j.error || "No pude cargar la ficha"); return; }
       datos = j;
@@ -610,7 +618,7 @@ async function completarYAñadir(m) {
       return;
     }
   }
-  addItem({ title: datos.title, year: datos.year, poster: datos.poster, generos: datos.generos });
+  addItem({ title: datos.title, year: datos.year, poster: datos.poster, generos: datos.generos, tipo: datos.tipo || "pelicula" });
   document.getElementById("results").innerHTML = "";
   document.getElementById("q").value = "";
 }
@@ -618,7 +626,7 @@ async function completarYAñadir(m) {
 // Busca primero en tu base de datos (servidor). Si no hay nada, prueba TMDB con tu clave.
 async function buscarLocal(q) {
   try {
-    const r = await fetch("/api/buscar?q=" + encodeURIComponent(q));
+    const r = await fetch("/api/buscar?q=" + encodeURIComponent(q) + "&tipo=" + buscarTipo);
     if (r.ok) return await r.json();
   } catch (e) {}
   return null;
@@ -627,7 +635,8 @@ async function searchTMDB(q) {
   const local = await buscarLocal(q);
   if (local && local.length) return local;
   const key = tmdbKey();
-  if (!key) return local; // [] si el servidor no tiene la película, null si no hay servidor
+  // TMDB de respaldo solo para películas; [] si no hay nada, null si no hay servidor
+  if (!key || buscarTipo === "serie") return local;
   const url = `https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(key)}&language=es-ES&query=${encodeURIComponent(q)}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error("TMDB " + r.status);
@@ -745,6 +754,13 @@ document.addEventListener("click", e => {
   let el;
 
   if ((el = t.closest("[data-tab]"))) { tab = el.dataset.tab; render(); return; }
+
+  if ((el = t.closest("[data-tipo]"))) {
+    buscarTipo = el.dataset.tipo;
+    document.querySelectorAll("#tipoSeg button").forEach(b => b.classList.toggle("on", b === el));
+    if (document.getElementById("q").value.trim()) doSearch();
+    return;
+  }
   if ((el = t.closest("[data-filtro]"))) { filtro[tab] = el.dataset.filtro; render(); return; }
   if ((el = t.closest("[data-sg]"))) { sortGen = el.dataset.sg; lastPick = null; renderSorteo(); return; }
   if (t.closest("#btnSortear")) { sortear(); return; }
@@ -777,7 +793,7 @@ document.addEventListener("click", e => {
 
   if ((el = t.closest("#manAdd"))) {
     const gen = document.getElementById("manGen").value;
-    addItem({ title: manualQ, year: "", poster: "", generos: gen === "Otro" ? [] : [gen] });
+    addItem({ title: manualQ, year: "", poster: "", generos: gen === "Otro" ? [] : [gen], tipo: buscarTipo });
     document.getElementById("results").innerHTML = "";
     document.getElementById("q").value = "";
     return;

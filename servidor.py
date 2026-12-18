@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Servidor de la app de películas.
+Servidor de la app de películas y series.
 
 - Sirve index.html en http://IP_DEL_CONTENEDOR:8080
-- /api/buscar?q=texto   busca en tus películas completas y en el catálogo de títulos
-- /api/completar?id=N   si la película no tiene ficha, la pide a TMDB y la guarda
-- /api/estado           GET lee tus listas, POST las guarda en estado.json
+- /api/buscar?q=texto&tipo=pelicula|serie   busca en tus fichas y en el catálogo de títulos
+- /api/completar?id=N&tipo=pelicula|serie   si no tiene ficha, la pide a TMDB y la guarda
+- /api/estado   GET lee tus listas, POST las guarda en estado.json
 
 La clave de TMDB se lee del archivo clave.txt (o de la variable TMDB_KEY).
 Solo usa la biblioteca estándar de Python.
@@ -26,6 +26,7 @@ CLAVE = os.path.join(DIR, "clave.txt")
 PORT = 8080
 MAX_BYTES = 5_000_000
 POSTER = "https://image.tmdb.org/t/p/w342"
+TIPOS = ("pelicula", "serie")
 
 GENEROS = {
     28: "Acción", 12: "Aventura", 16: "Animación", 35: "Comedia", 80: "Crimen",
@@ -44,12 +45,22 @@ def leer_clave():
     return os.environ.get("TMDB_KEY", "").strip()
 
 
+def asegurar_series(con):
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS series (id INTEGER PRIMARY KEY, titulo TEXT, anio INTEGER, "
+        "sinopsis TEXT, poster TEXT, nota REAL, popularidad REAL, generos TEXT)")
+
+
+def tabla_de(tipo):
+    return "series" if tipo == "serie" else "peliculas"
+
+
 def nombres_generos(ids_texto):
     ids = (ids_texto or "").split(",")
     return [GENEROS[int(x)] for x in ids if x.strip().isdigit() and int(x) in GENEROS]
 
 
-def pelicula_desde_fila(f):
+def fila_a_item(f, tipo):
     return {
         "title": f["titulo"],
         "year": str(f["anio"]) if f["anio"] else "",
@@ -57,45 +68,50 @@ def pelicula_desde_fila(f):
         "generos": nombres_generos(f["generos"]),
         "tmdbId": f["id"],
         "completa": True,
+        "tipo": tipo,
     }
 
 
-def buscar(q):
+def buscar(q, tipo):
+    tabla = tabla_de(tipo)
+    tipo_catalogo = "tv" if tipo == "serie" else "movie"
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     try:
+        asegurar_series(con)
         filas = con.execute(
-            "SELECT id, titulo, anio, poster, generos FROM peliculas "
+            f"SELECT id, titulo, anio, poster, generos FROM {tabla} "
             "WHERE titulo LIKE ? ORDER BY popularidad DESC LIMIT 20",
             (f"%{q}%",),
         ).fetchall()
-        resultado = [pelicula_desde_fila(f) for f in filas]
+        resultado = [fila_a_item(f, tipo) for f in filas]
         falta = 20 - len(resultado)
         if falta > 0:
             try:
                 solo_titulo = con.execute(
-                    "SELECT id, titulo FROM catalogo WHERE titulo LIKE ? "
-                    "AND id NOT IN (SELECT id FROM peliculas) "
+                    "SELECT id, titulo FROM catalogo WHERE tipo = ? AND titulo LIKE ? "
+                    f"AND id NOT IN (SELECT id FROM {tabla}) "
                     "ORDER BY popularidad DESC LIMIT ?",
-                    (f"%{q}%", falta),
+                    (tipo_catalogo, f"%{q}%", falta),
                 ).fetchall()
             except sqlite3.OperationalError:
                 solo_titulo = []  # todavía no has bajado el catálogo
             resultado += [
                 {"title": f["titulo"], "year": "", "poster": "", "generos": [],
-                 "tmdbId": f["id"], "completa": False}
+                 "tmdbId": f["id"], "completa": False, "tipo": tipo}
                 for f in solo_titulo
             ]
     finally:
         con.close()
+
     # Pide la ficha (carátula, año, género) de las primeras, para que se vean al buscar.
-    # Al estar guardadas, la próxima vez salen directamente.
+    # Al quedar guardadas, la próxima vez salen directamente.
     for k, item in enumerate(resultado):
         if k >= 12:
             break
         if item["completa"]:
             continue
-        datos, codigo = completar(item["tmdbId"])
+        datos, codigo = completar(item["tmdbId"], tipo)
         if codigo == 200:
             resultado[k] = datos
         elif codigo == 400:
@@ -103,22 +119,25 @@ def buscar(q):
     return resultado
 
 
-def completar(pid):
+def completar(pid, tipo="pelicula"):
     """Devuelve (datos, código HTTP). Pide la ficha a TMDB si no la tenemos."""
+    tabla = tabla_de(tipo)
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     try:
+        asegurar_series(con)
         f = con.execute(
-            "SELECT id, titulo, anio, poster, generos FROM peliculas WHERE id = ?", (pid,)
+            f"SELECT id, titulo, anio, poster, generos FROM {tabla} WHERE id = ?", (pid,)
         ).fetchone()
         if f:
-            return pelicula_desde_fila(f), 200
+            return fila_a_item(f, tipo), 200
 
         clave = leer_clave()
         if not clave:
             return {"error": "Falta la clave de TMDB (archivo clave.txt)"}, 400
 
-        url = f"https://api.themoviedb.org/3/movie/{pid}?" + urllib.parse.urlencode(
+        endpoint = "tv" if tipo == "serie" else "movie"
+        url = f"https://api.themoviedb.org/3/{endpoint}/{pid}?" + urllib.parse.urlencode(
             {"api_key": clave, "language": "es-ES"})
         try:
             with urllib.request.urlopen(url, timeout=20) as r:
@@ -128,18 +147,32 @@ def completar(pid):
         except (urllib.error.URLError, TimeoutError):
             return {"error": "No llego a TMDB desde el servidor"}, 502
 
-        fecha = d.get("release_date") or ""
+        if tipo == "serie":
+            titulo = d.get("name") or d.get("original_name") or "(sin título)"
+            fecha = d.get("first_air_date") or ""
+        else:
+            titulo = d.get("title") or d.get("original_title") or "(sin título)"
+            fecha = d.get("release_date") or ""
         anio = int(fecha[:4]) if fecha[:4].isdigit() else None
-        titulo = d.get("title") or d.get("original_title") or "(sin título)"
         ids = ",".join(str(g["id"]) for g in d.get("genres", []))
-        con.execute(
-            "INSERT OR REPLACE INTO peliculas "
-            "(id, titulo, titulo_original, anio, sinopsis, poster, nota, popularidad, generos) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pid, titulo, d.get("original_title"), anio, d.get("overview"),
-             d.get("poster_path"), d.get("vote_average"), d.get("popularity"), ids),
-        )
+
+        if tipo == "serie":
+            con.execute(
+                "INSERT OR REPLACE INTO series "
+                "(id, titulo, anio, sinopsis, poster, nota, popularidad, generos) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (pid, titulo, anio, d.get("overview"), d.get("poster_path"),
+                 d.get("vote_average"), d.get("popularity"), ids))
+        else:
+            con.execute(
+                "INSERT OR REPLACE INTO peliculas "
+                "(id, titulo, titulo_original, anio, sinopsis, poster, nota, popularidad, generos) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (pid, titulo, d.get("original_title") or d.get("original_name"), anio,
+                 d.get("overview"), d.get("poster_path"), d.get("vote_average"),
+                 d.get("popularity"), ids))
         con.commit()
+
         item = {
             "title": titulo,
             "year": str(anio) if anio else "",
@@ -147,6 +180,7 @@ def completar(pid):
             "generos": [g["name"] for g in d.get("genres", [])],
             "tmdbId": pid,
             "completa": True,
+            "tipo": tipo,
         }
         return item, 200
     finally:
@@ -164,6 +198,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
+    def _tipo(self, params):
+        t = params.get("tipo", ["pelicula"])[0]
+        return t if t in TIPOS else "pelicula"
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(url.query)
@@ -177,14 +215,14 @@ class Handler(BaseHTTPRequestHandler):
                 q = params.get("q", [""])[0].strip()
                 if not q:
                     return self._responder(200, [])
-                return self._responder(200, buscar(q))
+                return self._responder(200, buscar(q, self._tipo(params)))
 
             if url.path == "/api/completar":
                 try:
                     pid = int(params.get("id", [""])[0])
                 except ValueError:
                     return self._responder(400, {"error": "Falta el id"})
-                datos, codigo = completar(pid)
+                datos, codigo = completar(pid, self._tipo(params))
                 return self._responder(codigo, datos)
 
             if url.path == "/api/estado":
