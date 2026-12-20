@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -199,6 +198,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#2f9fe0,#25c49a 60%,#7b
 
 <div class="seg" id="tabs"></div>
 <div id="lista" class="lista"></div>
+<div style="font-size:11px;color:#6b7b8c;text-align:center;padding:18px 12px 30px">Datos y carátulas de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</div>
 
 <!-- Ajustes -->
 <div class="sheet" id="sheet">
@@ -318,6 +318,7 @@ function renderTabs() {
   document.getElementById("tabs").innerHTML = `
     <button class="${tab === 'pendiente' ? 'on' : ''}" data-tab="pendiente">🎟️ Cartelera<small>${n('pendiente')}</small></button>
     <button class="${tab === 'vista' ? 'on' : ''}" data-tab="vista">🎬 Archivo<small>${n('vista')}</small></button>
+    <button class="${tab === 'descubrir' ? 'on' : ''}" data-tab="descubrir">🌟 Descubrir</button>
     <button class="${tab === 'sorteo' ? 'on' : ''}" data-tab="sorteo">🎲 Sorteo</button>
     <button class="${tab === 'juegos' ? 'on' : ''}" data-tab="juegos">🎮 Juegos</button>`;
 }
@@ -338,6 +339,7 @@ function renderLista() {
   const cont = document.getElementById("lista");
   if (tab === "sorteo") { renderSorteo(); return; }
   if (tab === "juegos") { renderJuegos(); return; }
+  if (tab === "descubrir") { renderDescubrir(); return; }
 
   const todos = state.items.filter(i => i.list === tab);
   const cur = filtro[tab];
@@ -360,6 +362,7 @@ function renderLista() {
           <div class="num">Nº ${String(idx + 1).padStart(3, "0")}</div>
           <div class="title">${esc(i.title)}</div>
           <div class="year">${esc(i.year || '')}</div>
+          ${i.reparto && i.reparto.length ? `<div class="year">🎭 ${esc(i.reparto.join(", "))}</div>` : ''}
           <div class="chips">${i.tipo === 'serie' ? '<span class="chip c4">📺 Serie</span>' : ''}${chipsHTML(i.generos)}</div>
           ${i.list === 'vista' ? '<span class="sello">VISTA</span>' : ''}
           <div class="stars">${estrellas(i)}</div>
@@ -456,6 +459,12 @@ function renderJuegos() {
       <h2>🤔 Piensa una peli</h2>
       <p class="desc">La app elige una película de tu Archivo sin enseñártela. Tu amigo o tú la adivináis con pistas que se van destapando. Cada fallo destapa una pista más (hasta 5).</p>
       ${juegoHTML(vistas)}
+    </section>
+
+    <section class="bloque">
+      <h2>⚔️ Duelo</h2>
+      <p class="desc">Salen dos películas de tu Archivo al azar. Pulsa la que más te guste: se queda, y la otra cambia por otra al azar.</p>
+      ${dueloHTML()}
     </section>`;
 }
 
@@ -537,6 +546,49 @@ function reiniciarTorneo(t) {
 }
 
 /* Piensa una peli */
+function azarDe(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+
+function nuevoDuelo() {
+  const v = state.items.filter(i => i.list === "vista");
+  if (v.length < 2) { toast("Necesitas al menos 2 películas en el Archivo"); return; }
+  const a = azarDe(v);
+  const b = azarDe(v.filter(i => i.id !== a.id));
+  state.duelo = { a: a.id, b: b.id, rondas: 0 };
+  save(); renderLista();
+}
+
+function elegirDuelo(ganadoraId) {
+  const d = state.duelo;
+  if (!d) return;
+  const v = state.items.filter(i => i.list === "vista");
+  const ganadora = String(d.a) === String(ganadoraId) ? d.a : d.b;
+  const perdedora = ganadora === d.a ? d.b : d.a;
+  const resto = v.filter(i => i.id !== ganadora && i.id !== perdedora);
+  const nueva = resto.length ? azarDe(resto).id : perdedora;
+  state.duelo = { a: ganadora, b: nueva, rondas: (d.rondas || 0) + 1 };
+  save(); renderLista();
+}
+
+function dueloHTML() {
+  const d = state.duelo;
+  const a = d && state.items.find(i => i.id === d.a);
+  const b = d && state.items.find(i => i.id === d.b);
+  if (!a || !b) return `<button class="btn" id="btnDuelo">Empezar duelo</button>`;
+  const carta = it => `
+    <button data-duelo="${esc(String(it.id))}" style="flex:1;background:none;border:0;padding:0;cursor:pointer;text-align:center;color:inherit">
+      ${it.poster
+        ? `<img src="${esc(it.poster)}" alt="" style="width:100%;border-radius:14px;display:block">`
+        : `<div style="aspect-ratio:2/3;border-radius:14px;background:#d9e6f2"></div>`}
+      <div style="margin-top:6px;font-weight:600">${esc(it.title)}</div>
+    </button>`;
+  return `
+    <div style="display:flex;gap:12px;align-items:center">
+      ${carta(a)}<div style="font-weight:700">VS</div>${carta(b)}
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-top:10px">Duelos seguidos: ${d.rondas || 0}</div>
+    <div class="juego-acc"><button class="btn suave" id="btnDuelo">Empezar de nuevo</button></div>`;
+}
+
 function juegoHTML(vistas) {
   const j = state.juego;
   if (!j) {
@@ -588,6 +640,44 @@ function empezarJuego() {
 }
 
 /* ---------- Render global ---------- */
+let descModo = "populares";
+let descLista = [];
+
+async function renderDescubrir() {
+  const cont = document.getElementById("lista");
+  const botones = `
+    <div class="seg" style="margin-bottom:12px">
+      <button class="${descModo === 'populares' ? 'on' : ''}" data-desc="populares">🔥 Más vistas</button>
+      <button class="${descModo === 'recomendadas' ? 'on' : ''}" data-desc="recomendadas">💡 Para ti</button>
+    </div>`;
+  const vistasIds = state.items
+    .filter(i => i.list === "vista" && i.tmdbId && i.tipo !== "serie")
+    .map(i => i.tmdbId).slice(0, 5);
+  if (descModo === "recomendadas" && !vistasIds.length) {
+    cont.innerHTML = botones + `<div class="vacio"><b>💡</b>Marca algunas películas como vistas y te sugeriré otras parecidas.</div>`;
+    return;
+  }
+  cont.innerHTML = botones + `<div class="vacio">Buscando…</div>`;
+  const url = "/api/descubrir?modo=" + descModo +
+    (descModo === "recomendadas" ? "&ids=" + vistasIds.join(",") : "");
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "error");
+    descLista = j;
+    const tarjetas = j.map((m, idx) => `
+      <div class="result" data-desc-add="${idx}">
+        <div class="poster" style="${m.poster ? `background-image:url('${esc(m.poster)}');background-size:cover;background-position:center` : ''}">${m.poster ? '' : '🎬'}</div>
+        <div class="t">${esc(m.title)}<small>${esc(m.year)}${m.generos.length ? ' · ' + esc(m.generos[0]) : ''}</small></div>
+      </div>`).join("");
+    cont.innerHTML = botones + (j.length
+      ? `<div class="results">${tarjetas}</div>`
+      : `<div class="vacio">No hay sugerencias ahora mismo.</div>`);
+  } catch (e) {
+    cont.innerHTML = botones + `<div class="vacio">No pude cargar las sugerencias: ${esc(e.message)}</div>`;
+  }
+}
+
 function render() { renderTabs(); renderLista(); }
 
 function addItem(data, list = "pendiente") {
@@ -702,7 +792,7 @@ function abrirTSheet() {
   document.getElementById("tsheet").classList.add("open");
 }
 function pintarTLista() {
-  const todas = [...state.items].sort((a, b) => a.title.localeCompare(b.title, "es"));
+  const todas = state.items.filter(i => i.list === "vista").sort((a, b) => a.title.localeCompare(b.title, "es"));
   document.getElementById("tlist").innerHTML = todas.length
     ? todas.map(i => `
         <label class="chk">
@@ -718,6 +808,11 @@ function pintarTLista() {
 /* ---------- Eventos ---------- */
 document.getElementById("btnSearch").onclick = doSearch;
 document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+let busquedaTimer = null;
+document.getElementById("q").addEventListener("input", e => {
+  clearTimeout(busquedaTimer);
+  if (e.target.value.trim().length >= 2) busquedaTimer = setTimeout(doSearch, 350);
+});
 
 document.getElementById("tlist").addEventListener("change", e => {
   if (e.target.matches("input[type=checkbox]")) {
@@ -839,6 +934,11 @@ document.addEventListener("click", e => {
     return;
   }
   if (t.closest("#btnNuevaPeli")) { empezarJuego(); return; }
+  if ((el = t.closest("[data-desc]"))) { descModo = el.dataset.desc; renderDescubrir(); return; }
+  if ((el = t.closest("[data-desc-add]"))) { addItem(descLista[+el.dataset.descAdd], "pendiente"); return; }
+  if (t.closest("#btnDuelo")) { nuevoDuelo(); return; }
+  const opDuelo = t.closest("[data-duelo]");
+  if (opDuelo) { elegirDuelo(opDuelo.dataset.duelo); return; }
   if (t.closest("#jAdivinar")) {
     const j = state.juego;
     const it = state.items.find(i => i.id === j.peli);
